@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Firebase Chat App</title>
+<style>
+  body { font-family: Arial, sans-serif; background:#f0f0f0; }
+  #login, #chat { max-width: 500px; margin: 50px auto; padding: 20px; background:white; border-radius:8px; }
+  #messages { height: 300px; overflow-y: auto; border:1px solid #ccc; padding:10px; margin-bottom:10px; }
+  .message { padding:5px; margin-bottom:5px; border-radius:5px; }
+  .mine { background:#d1e7dd; text-align:right; }
+  .other { background:#f8d7da; text-align:left; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h2>Login / Sign Up</h2>
+  <input type="email" id="email" placeholder="Email"><br><br>
+  <input type="password" id="password" placeholder="Password"><br><br>
+  <button onclick="signup()">Sign Up</button>
+  <button onclick="login()">Login</button>
+  <p id="login-msg"></p>
+</div>
+
+<div id="chat" style="display:none;">
+  <h2>Chat</h2>
+  <div id="messages"></div>
+  <input type="text" id="msgInput" placeholder="Type a message">
+  <button onclick="sendMessage()">Send</button>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+  // ===== Your Firebase Config =====
+  const firebaseConfig = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+    databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_PROJECT_ID.appspot.com",
+    messagingSenderId: "SENDER_ID",
+    appId: "APP_ID"
+  };
+  firebase.initializeApp(firebaseConfig);
+
+  const auth = firebase.auth();
+  const db = firebase.database();
+  let currentUser = null;
+
+  // ===== Auth =====
+  function signup() {
+    const email = document.getElementById("email").value;
+    const pass = document.getElementById("password").value;
+    auth.createUserWithEmailAndPassword(email, pass)
+      .then(userCred => {
+        currentUser = userCred.user;
+        showChat();
+      })
+      .catch(err => document.getElementById("login-msg").innerText = err.message);
+  }
+
+  function login() {
+    const email = document.getElementById("email").value;
+    const pass = document.getElementById("password").value;
+    auth.signInWithEmailAndPassword(email, pass)
+      .then(userCred => {
+        currentUser = userCred.user;
+        showChat();
+      })
+      .catch(err => document.getElementById("login-msg").innerText = err.message);
+  }
+
+  function logout() {
+    auth.signOut();
+    currentUser = null;
+    document.getElementById("chat").style.display = "none";
+    document.getElementById("login").style.display = "block";
+  }
+
+  function showChat() {
+    document.getElementById("login").style.display = "none";
+    document.getElementById("chat").style.display = "block";
+    loadMessages();
+  }
+
+  // ===== Messaging =====
+  function sendMessage() {
+    const msg = document.getElementById("msgInput").value.trim();
+    if(msg === "") return;
+    const msgRef = db.ref("messages").push();
+    msgRef.set({
+      sender: currentUser.email,
+      text: msg,
+      timestamp: Date.now()
+    });
+    document.getElementById("msgInput").value = "";
+  }
+
+  function loadMessages() {
+    const messagesDiv = document.getElementById("messages");
+    db.ref("messages").on("value", snapshot => {
+      messagesDiv.innerHTML = "";
+      const data = snapshot.val();
+      if(!data) return;
+      Object.keys(data).forEach(key => {
+        const msg = data[key];
+        const div = document.createElement("div");
+        div.className = "message " + (msg.sender === currentUser.email ? "mine" : "other");
+        div.innerText = msg.sender + ": " + msg.text;
+        messagesDiv.appendChild(div);
+      });
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    });
+  }
+
+</script>
+</body>
+</html>
